@@ -1,0 +1,10 @@
+# Binaries
+main
+flowdl
+# FFMPEG binary folder
+ffmpeg/
+# Downloaded/Output media
+downloaded_segments/
+Videos/
+# OS specific
+.DS_Store
