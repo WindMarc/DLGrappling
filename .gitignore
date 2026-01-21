@@ -3,8 +3,15 @@ main
 flowdl
 # FFMPEG binary folder
 ffmpeg/
+flowdl-gui/internal/ffmpeg/ffmpeg
+flowdl-gui/internal/ffmpeg/ffmpeg.exe
 # Downloaded/Output media
 downloaded_segments/
 Videos/
 # OS specific
 .DS_Store
+
+# Wails
+flowdl-gui/build/bin/
+flowdl-gui/frontend/dist/
+flowdl-gui/frontend/node_modules/

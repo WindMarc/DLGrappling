@@ -5,13 +5,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"time"
 
-	"flowdl/ffmpeg"
-	"github.com/briandowns/spinner"
+	"flowdl-gui/internal/ffmpeg"
 )
 
-func DownloadAndMerge(videoUrl, audioUrl, outputPath string) error {
+func DownloadAndMerge(videoUrl, audioUrl, outputPath string, progress func(string)) error {
 	// 1. Get FFMPEG path
 	ffmpegPath, err := ffmpeg.EnsureFFMPEG()
 	if err != nil {
@@ -20,6 +18,9 @@ func DownloadAndMerge(videoUrl, audioUrl, outputPath string) error {
 
 	// 2. Setup temp paths
 	cwd, _ := os.Getwd()
+	// In Wails app, cwd might be different. Let's use a temp dir relative to the binary or a system temp.
+	// For consistency with CLI, we keep local dir, but strictly `os.TempDir()` is better for GUI apps.
+	// But let's stick to local "downloaded_segments" for now as per logic.
 	tempDir := filepath.Join(cwd, "downloaded_segments")
 	if err := os.MkdirAll(tempDir, 0755); err != nil {
 		return err
@@ -33,31 +34,26 @@ func DownloadAndMerge(videoUrl, audioUrl, outputPath string) error {
 		os.Remove(audioFile)
 	}()
 
-	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
-	
 	// Video
-	s.Suffix = " Downloading video..."
-	s.Start()
+	if progress != nil {
+		progress("Downloading video...")
+	}
 	if err := runSilent(ffmpegPath, "-i", videoUrl, "-c", "copy", "-y", videoFile); err != nil {
-		s.Stop()
 		return fmt.Errorf("error downloading video: %w", err)
 	}
-	s.Stop()
-	fmt.Println("✓ Video Downloaded")
 
 	// Audio
-	s.Suffix = " Downloading audio..."
-	s.Restart()
+	if progress != nil {
+		progress("Downloading audio...")
+	}
 	if err := runSilent(ffmpegPath, "-i", audioUrl, "-c", "copy", "-y", audioFile); err != nil {
-		s.Stop()
 		return fmt.Errorf("error downloading audio: %w", err)
 	}
-	s.Stop()
-	fmt.Println("✓ Audio Downloaded")
 
 	// Merge
-	s.Suffix = " Merging..."
-	s.Restart()
+	if progress != nil {
+		progress("Merging...")
+	}
 	if err := runSilent(ffmpegPath, 
 		"-i", videoFile, 
 		"-i", audioFile, 
@@ -65,25 +61,20 @@ func DownloadAndMerge(videoUrl, audioUrl, outputPath string) error {
 		"-c:a", "aac", 
 		"-y", outputPath,
 	); err != nil {
-		s.Stop()
 		return fmt.Errorf("error merging: %w", err)
 	}
-	s.Stop()
-	fmt.Println("✓ Merged Successfully!")
+	
+	if progress != nil {
+		progress("Done")
+	}
 	
 	return nil
 }
 
 func runSilent(command string, args ...string) error {
 	cmd := exec.Command(command, args...)
-	// Silence output, but keep stderr for debugging in case of error if needed?
-	// User requested "silent".
-	// We can capture it to a buffer and only show if error.
-	
+	// For GUI, we might want to capture output to logs, but for now silent is fine.
 	cmd.Stdout = nil
 	cmd.Stderr = nil 
-	
-	// Better: capture Output to return error with details if it fails?
-	// But let's keep it simple as requested.
 	return cmd.Run()
 }
